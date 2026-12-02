@@ -37,3 +37,7 @@ A Sine mod that lets you pin a Little Zen window so it always stays on top of an
 ## Credits
 
 - Drag-to-snap dropzone design and interaction adapted from [Zia](https://github.com/z1n-k/zia) by [z1n-k](https://github.com/z1n-k).
+
+## Disclaimer
+
+This is a hobby project — I can barely code, Gemini Neon carried this repo. If you find any bugs, please do let me know! If you want to use some of the code from this project (I genuinely don't know why, the code quality is probably atrocious), feel free to do so!
