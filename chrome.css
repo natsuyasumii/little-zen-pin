@@ -267,6 +267,7 @@
     --toolbar-color: var(--lz-site-ink) !important;
     --toolbar-field-color: var(--lz-site-ink) !important;
     --toolbarbutton-icon-fill: var(--lz-site-btn-ink) !important;
+    --zia-toolbar-ink: var(--lz-site-btn-ink) !important;
     --toolbarbutton-hover-background: rgba(255, 255, 255, 0.1) !important;
     --toolbarbutton-active-background: rgba(255, 255, 255, 0.16) !important;
     --zen-little-window-open-background: rgba(255, 255, 255, 0.09) !important;
@@ -284,6 +285,7 @@
   & #zen-appcontent-navbar-wrapper :is(toolbarbutton, .titlebar-button) {
     color: var(--lz-site-btn-ink) !important;
     fill: var(--lz-site-btn-ink) !important;
+    --toolbarbutton-icon-fill: var(--lz-site-btn-ink) !important;
   }
 
   & #urlbar:not([breakout-extend]) {
