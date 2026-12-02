@@ -1,0 +1,500 @@
+/* Standalone Zen mod: Little Zen Always-on-Top Pin + Edge-Docked Side Panel */
+
+/* Main browser toolbar button for launching the docked Little Zen panel */
+#little-zen-panel-button {
+  list-style-image: url("chrome://sine/content/little-zen-pin/icons/panel-left.svg");
+  -moz-context-properties: fill, fill-opacity;
+  fill: var(--toolbarbutton-icon-fill, currentColor);
+
+  & > .toolbarbutton-icon {
+    fill: var(--toolbarbutton-icon-fill, currentColor);
+  }
+
+  &[dock-edge="right"] {
+    list-style-image: url("chrome://sine/content/little-zen-pin/icons/panel-right.svg");
+  }
+}
+
+/* Never show the panel toggle inside Little Zen windows themselves */
+:root[zen-little-window] #little-zen-panel-button {
+  display: none !important;
+}
+
+/* Pin button inside Little Zen top bar */
+:root[zen-little-window] {
+  min-width: 320px !important;
+
+  /* Hide the space/container badge ("Luna") inside the Little Zen URL bar */
+  & #zen-little-window-container {
+    display: none !important;
+  }
+
+  &[zen-little-window-urlbar-only] #zen-little-window-pin-button,
+  & #urlbar[breakout-extend] #zen-little-window-pin-button {
+    display: none !important;
+  }
+
+  & #zen-little-window-pin-button {
+    appearance: none !important;
+    order: -2;
+    align-self: center;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 26px !important;
+    height: 26px !important;
+    min-width: 26px !important;
+    min-height: 26px !important;
+    margin: 0 2px !important;
+    padding: 0 !important;
+    border: 1px solid transparent;
+    border-radius: var(--zen-border-radius-6, 6px);
+    background: transparent;
+    color: var(--toolbar-color, currentColor);
+    list-style-image: url("chrome://sine/content/little-zen-pin/icons/pin-off.svg") !important;
+    -moz-context-properties: fill, fill-opacity;
+    fill: currentColor;
+    fill-opacity: 0.72;
+    -moz-window-dragging: no-drag;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, fill-opacity 140ms ease;
+
+    & > .toolbarbutton-text,
+    & > .toolbarbutton-badge-stack > .toolbarbutton-badge {
+      display: none !important;
+    }
+
+    & > .toolbarbutton-icon {
+      width: 14px !important;
+      height: 14px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      background: transparent !important;
+      border-radius: 0 !important;
+      list-style-image: inherit !important;
+    }
+
+    &:hover {
+      background: var(--toolbarbutton-hover-background, color-mix(in srgb, currentColor 10%, transparent));
+      fill-opacity: 0.95;
+    }
+
+    &:hover:active {
+      background: var(--toolbarbutton-active-background, color-mix(in srgb, currentColor 16%, transparent));
+    }
+
+    &:focus-visible {
+      outline: var(--focus-outline);
+      outline-offset: -1px;
+    }
+
+    &[pinned="true"] {
+      background: color-mix(in srgb, var(--zen-primary-color, currentColor) 20%, transparent);
+      border-color: color-mix(in srgb, var(--zen-primary-color, currentColor) 40%, transparent);
+      color: var(--zen-primary-color, currentColor);
+      list-style-image: url("chrome://browser/skin/zen-icons/pin.svg") !important;
+      fill-opacity: 1;
+
+      &:hover {
+        background: color-mix(in srgb, var(--zen-primary-color, currentColor) 28%, transparent);
+      }
+    }
+  }
+}
+
+/* Free up room and prevent icon/text overlap in Little Zen's URL bar when docked narrow */
+@media (max-width: 560px) {
+  :root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
+    & #zen-little-window-open-shortcut {
+      display: none !important;
+    }
+
+    /* Keep left and right chrome tight and symmetrical around the URL bar */
+    & #back-button {
+      margin-inline: 0 !important;
+      padding-inline: 0 !important;
+    }
+
+    & #urlbar-container {
+      padding-inline: 0 !important;
+    }
+
+    /* Switch URL text from Zen's absolute-centered overlay back to flex flow so it
+       never draws underneath action icons (works both with and without Zia). */
+    & #urlbar:not([breakout-extend]) .urlbar-input-container {
+      gap: 2px;
+      min-width: 0;
+      padding-inline: 2px !important;
+      overflow: hidden;
+    }
+
+    & #urlbar:not([breakout-extend]) .urlbar-input-box {
+      position: relative !important;
+      flex: 1 1 0 !important;
+      min-width: 0 !important;
+      overflow: hidden !important;
+      display: flex !important;
+      align-items: center !important;
+    }
+
+    & #urlbar:not([breakout-extend]) .urlbar-input {
+      position: static !important;
+      inset: auto !important;
+      flex: 1 1 0 !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      padding-inline: 2px !important;
+      text-align: center !important;
+    }
+
+    & #urlbar[focused]:not([breakout-extend]) .urlbar-input {
+      text-align: start !important;
+    }
+
+    & #urlbar:not([breakout-extend]) :is(#zia-url-title, #zia-url-plain) {
+      justify-content: safe center !important;
+    }
+
+    /* Keep the copy-link button (Zen's or Zia's) always visible on the right of the URL bar;
+       hide other secondary action icons at rest and reveal them cleanly on hover. */
+    & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) {
+      & #identity-box:not([open="true"]),
+      & #zen-site-data-icon-button:not([open="true"]),
+      & #page-action-buttons > :not(#zia-copy-link-button, #zen-copy-url-button, [open="true"]) {
+        display: none !important;
+      }
+
+      & #page-action-buttons {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+    }
+
+    & #urlbar:is(:hover, [focused]):not([breakout-extend]) {
+      & #identity-box,
+      & #page-action-buttons {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+    }
+  }
+
+  /* Optically center the resting URL text relative to the full macOS Little Zen top bar
+     (traffic lights + optional back button on the left vs compact open button on the right).
+     Using margin-inline-end shifts the box itself so both .urlbar-input and Zia's
+     position:absolute #zia-url-title/#zia-url-plain center identically. */
+  @media (min-width: 360px) {
+    :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
+      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
+        margin-inline-end: 26px !important;
+      }
+
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
+        margin-inline-end: 60px !important;
+      }
+    }
+  }
+}
+
+/* Compact "Open in Space" into a pop-out icon + space picker chevron below 520px */
+@media (max-width: 520px) {
+  :root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
+    & #zen-little-window-open-label {
+      display: none !important;
+    }
+
+    & #zen-little-window-open-button {
+      padding-inline: 7px !important;
+      gap: 0 !important;
+      justify-content: center;
+      align-items: center;
+    }
+
+    & #zen-little-window-open-button::before {
+      content: "";
+      display: block;
+      width: 14px;
+      height: 14px;
+      background-color: currentColor;
+      opacity: 0.85;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4'/%3E%3Cpath d='M13.5 2.5L7.5 8.5'/%3E%3Cpath d='M12.5 9.5v3a1.5 1.5 0 0 1-1.5 1.5h-7.5A1.5 1.5 0 0 1 2 12.5V5a1.5 1.5 0 0 1 1.5-1.5h3'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    & #zen-little-window-open-button:hover::before {
+      opacity: 1;
+    }
+
+    & #zen-little-window-spaces-button {
+      padding-inline: 6px !important;
+    }
+  }
+}
+
+/* Blend Little Zen's resting URL bar seamlessly into the top bar */
+:root#main-window[zen-little-window] #urlbar:not(:hover):not([focused]):not([breakout-extend]) > .urlbar-background {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Dynamic Zia-style site-colored topbar for Little Zen windows */
+:root#main-window[zen-little-window][lz-site-colored="true"] {
+  --lz-light-ink: hsl(var(--lz-ink-h, 240) var(--lz-ink-s, 3.5%) 40%);
+  --lz-dark-button-ink: hsl(var(--lz-ink-h, 240) var(--lz-ink-s, 60%) 99.2%);
+  --lz-site-ink: rgb(251, 251, 254);
+  --lz-site-btn-ink: var(--lz-dark-button-ink);
+  --lz-site-sep: rgba(255, 255, 255, 0.08);
+
+  & #zen-appcontent-navbar-wrapper {
+    background-color: var(--lz-site-bg) !important;
+    border-bottom: 1px solid var(--lz-site-sep) !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease !important;
+    color-scheme: dark !important;
+    color: var(--lz-site-ink) !important;
+    --toolbox-textcolor: var(--lz-site-ink) !important;
+    --toolbar-color: var(--lz-site-ink) !important;
+    --toolbar-field-color: var(--lz-site-ink) !important;
+    --toolbarbutton-icon-fill: var(--lz-site-btn-ink) !important;
+    --toolbarbutton-hover-background: rgba(255, 255, 255, 0.1) !important;
+    --toolbarbutton-active-background: rgba(255, 255, 255, 0.16) !important;
+    --zen-little-window-open-background: rgba(255, 255, 255, 0.09) !important;
+    --zen-little-window-open-color: var(--lz-site-btn-ink) !important;
+    --zen-little-window-open-muted-color: color-mix(in srgb, var(--lz-site-btn-ink) 74%, transparent) !important;
+    --zen-little-window-open-space-color: var(--lz-site-btn-ink) !important;
+    --zen-little-window-open-shortcut-background: rgba(255, 255, 255, 0.12) !important;
+    --zen-little-window-open-shortcut-color: color-mix(in srgb, var(--lz-site-btn-ink) 86%, transparent) !important;
+  }
+
+  & #nav-bar {
+    background-color: transparent !important;
+  }
+
+  & #zen-appcontent-navbar-wrapper :is(toolbarbutton, .titlebar-button) {
+    color: var(--lz-site-btn-ink) !important;
+    fill: var(--lz-site-btn-ink) !important;
+  }
+
+  & #urlbar:not([breakout-extend]) {
+    color: var(--lz-site-ink) !important;
+    --toolbar-field-color: var(--lz-site-ink) !important;
+
+    & > .urlbar-background {
+      background: transparent !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
+      transition: background-color 0.08s ease !important;
+    }
+
+    &:is(:hover, [focused]) > .urlbar-background {
+      background: color-mix(in srgb, var(--lz-site-btn-ink) 9%, transparent) !important;
+    }
+
+    & .urlbar-input {
+      color: var(--lz-site-ink) !important;
+    }
+
+    & :is(.urlbar-icon, #zen-copy-url-button, #identity-box, #zen-site-data-icon-button) {
+      color: var(--lz-site-btn-ink) !important;
+      fill: var(--lz-site-btn-ink) !important;
+    }
+  }
+
+  &[lz-site-dark="true"] {
+    --lz-site-ink: var(--lz-dark-ink, rgb(251, 251, 254));
+    --lz-site-btn-ink: var(--lz-dark-button-ink);
+  }
+
+  &[lz-site-mid="true"] {
+    --lz-site-ink: rgb(255, 255, 255);
+    --lz-site-btn-ink: rgb(255, 255, 255);
+    --lz-site-sep: rgba(255, 255, 255, 0.14);
+
+    & #zen-appcontent-navbar-wrapper {
+      --toolbarbutton-hover-background: rgba(0, 0, 0, 0.14) !important;
+      --toolbarbutton-active-background: rgba(0, 0, 0, 0.22) !important;
+    }
+
+    & #zen-appcontent-navbar-wrapper :is(toolbarbutton, .titlebar-button) {
+      fill-opacity: 1 !important;
+    }
+  }
+
+  &[lz-site-light="true"] {
+    --lz-site-ink: var(--lz-light-ink);
+    --lz-site-btn-ink: var(--lz-light-ink);
+    --lz-site-sep: rgba(0, 0, 0, 0.08);
+
+    & #zen-appcontent-navbar-wrapper {
+      color-scheme: light !important;
+      --toolbarbutton-hover-background: rgba(0, 0, 0, 0.07) !important;
+      --toolbarbutton-active-background: rgba(0, 0, 0, 0.13) !important;
+      --zen-little-window-open-background: rgba(0, 0, 0, 0.06) !important;
+      --zen-little-window-open-shortcut-background: rgba(0, 0, 0, 0.08) !important;
+    }
+
+    & #zen-appcontent-navbar-wrapper :is(toolbarbutton, .titlebar-button) {
+      fill-opacity: 1 !important;
+    }
+
+    & #zen-little-window-pin-button[pinned="true"] {
+      background: color-mix(in srgb, var(--lz-light-ink) 16%, transparent) !important;
+      border-color: color-mix(in srgb, var(--lz-light-ink) 32%, transparent) !important;
+    }
+  }
+}
+
+/* Zia-inspired left/right snap dropzone overlay when dragging any Little Zen window */
+#lz-dock-drop {
+  position: fixed;
+  left: var(--lz-drop-left, 0px);
+  top: var(--lz-drop-top, 0px);
+  width: var(--lz-drop-width, 0px);
+  height: var(--lz-drop-height, 0px);
+  z-index: 10000;
+  display: none;
+  pointer-events: none;
+
+  &[open] {
+    display: block;
+  }
+}
+
+.lz-dock-zone {
+  --lz-zone-w: 200px;
+  --lz-zone-h: 336px;
+  --lz-zone-edge: 44px;
+  --lz-zone-tx: 0px;
+  --lz-zone-ty: 0px;
+  --lz-zone-ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  position: absolute;
+  top: 50%;
+  width: min(var(--lz-zone-w), 45%);
+  height: min(var(--lz-zone-h), 86%);
+  translate: var(--lz-zone-tx) calc(-50% + var(--lz-zone-ty));
+  border-radius: 14px;
+  background: #1f1f1f;
+  box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  opacity: 0;
+  scale: 0.94;
+  pointer-events: none;
+  transition:
+    width 0.26s var(--lz-zone-ease),
+    height 0.26s var(--lz-zone-ease),
+    translate 0.2s var(--lz-zone-ease),
+    background-color 0.15s ease,
+    opacity 0.18s ease,
+    scale 0.2s var(--lz-zone-ease);
+
+  &[side="left"] {
+    left: var(--lz-zone-edge);
+  }
+
+  &[side="right"] {
+    right: var(--lz-zone-edge);
+  }
+
+  #lz-dock-drop[shown] & {
+    opacity: 1;
+    scale: 1;
+  }
+
+  #lz-dock-drop[has-side] & {
+    --lz-zone-w: 300px;
+    --lz-zone-h: 500px;
+  }
+
+  &[active] {
+    --lz-zone-w: 350px !important;
+    --lz-zone-h: 580px !important;
+    z-index: 1;
+    background: rgb(23, 44, 52);
+    transition:
+      width 0.26s var(--lz-zone-ease),
+      height 0.26s var(--lz-zone-ease),
+      background-color 0.15s ease,
+      opacity 0.18s ease,
+      scale 0.2s var(--lz-zone-ease);
+  }
+}
+
+.lz-dock-zone-inner {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px dashed rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.15s ease, color 0.15s ease;
+
+  & > * {
+    transition: scale 0.26s var(--lz-zone-ease);
+  }
+
+  .lz-dock-zone[active] & > * {
+    scale: 1.3;
+  }
+
+  .lz-dock-zone[active] & {
+    border: 1.5px dashed rgba(72, 176, 228, 0.9);
+    color: rgb(80, 178, 232);
+  }
+}
+
+.lz-dock-zone-icon,
+.lz-dock-zone-label {
+  --lz-shine-base: currentColor;
+  background-image: linear-gradient(
+    100deg,
+    var(--lz-shine-base) 0%,
+    var(--lz-shine-base) 40%,
+    rgba(255, 255, 255, 0.95) 50%,
+    var(--lz-shine-base) 60%,
+    var(--lz-shine-base) 100%
+  );
+  background-size: 300% 100%;
+  background-position: 100% 0;
+  animation: lz-zone-shine 2.8s ease-in-out infinite;
+}
+
+.lz-dock-zone-label {
+  color: transparent;
+  background-clip: text;
+  --lz-shine-base: rgba(255, 255, 255, 0.55);
+
+  .lz-dock-zone[active] & {
+    --lz-shine-base: rgb(80, 178, 232);
+  }
+}
+
+.lz-dock-zone[side="right"] .lz-dock-zone-label,
+.lz-dock-zone[side="right"] .lz-dock-zone-icon {
+  animation-delay: 0.35s;
+}
+
+@keyframes lz-zone-shine {
+  0%, 55% { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lz-dock-zone-icon,
+  .lz-dock-zone-label {
+    animation: none;
+  }
+}
+
+.lz-dock-zone-icon {
+  width: 18px;
+  height: 18px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.55' y='3.05' width='12.9' height='9.9' rx='1.8' fill='none' stroke='black' stroke-width='1.15'/%3E%3Crect x='3.2' y='4.6' width='4.4' height='6.8' rx='1'/%3E%3C/svg%3E") center / contain no-repeat;
+
+  .lz-dock-zone[side="right"] & {
+    transform: scaleX(-1);
+  }
+}

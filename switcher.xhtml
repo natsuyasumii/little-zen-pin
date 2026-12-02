@@ -1,0 +1,180 @@
+<?xml version="1.0"?>
+<window xmlns="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+        xmlns:html="http://www.w3.org/1999/xhtml"
+        id="lz-switcher-window"
+        windowtype="little-zen-switcher"
+        hidechrome="true"
+        chromemargin="0,0,0,0"
+        style="background: transparent !important; appearance: none !important; margin: 0; padding: 0; overflow: hidden;">
+  <html:style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    :root,
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent !important;
+      background-color: transparent !important;
+      appearance: none !important;
+      overflow: hidden;
+    }
+
+    #lz-switcher-wrap {
+      padding: 6px;
+      display: inline-flex;
+    }
+
+    :root[no-transparency="true"] #lz-switcher-wrap {
+      padding: 0;
+    }
+
+    #lz-switcher-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      width: 40px;
+      padding: 5px;
+      border-radius: 999px;
+      background: rgba(29, 29, 32, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.9);
+    }
+
+    :root[no-transparency="true"] #lz-switcher-pill {
+      box-shadow: none;
+    }
+
+    .lz-sw-tabs {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      max-height: 336px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .lz-sw-tab {
+      position: relative;
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      outline: none;
+      transition: background-color 110ms ease, border-color 110ms ease;
+    }
+
+    .lz-sw-tab:hover {
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .lz-sw-tab[selected="true"] {
+      background: rgba(255, 255, 255, 0.17);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .lz-sw-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      object-fit: contain;
+      pointer-events: none;
+      -moz-context-properties: fill, fill-opacity;
+      fill: rgba(255, 255, 255, 0.8);
+      transition: opacity 110ms ease;
+    }
+
+    .lz-sw-tab:not([selected="true"]):not(:hover) .lz-sw-icon {
+      opacity: 0.72;
+    }
+
+    .lz-sw-close {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 13px;
+      height: 13px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      background: #2c2c30;
+      color: rgba(255, 255, 255, 0.92);
+      font: 600 9px/1 system-ui, sans-serif;
+      cursor: pointer;
+    }
+
+    #lz-switcher-pill[multi="true"] .lz-sw-tab:hover .lz-sw-close {
+      display: inline-flex;
+    }
+
+    .lz-sw-close:hover {
+      background: #45454a;
+    }
+
+    .lz-sw-sep {
+      width: 16px;
+      height: 1px;
+      margin: 1px 0;
+      background: rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    .lz-sw-add {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: transparent;
+      color: rgba(255, 255, 255, 0.78);
+      cursor: pointer;
+      outline: none;
+      transition: background-color 110ms ease, color 110ms ease;
+    }
+
+    .lz-sw-add:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: rgba(255, 255, 255, 0.98);
+    }
+
+    .lz-sw-add svg {
+      width: 14px;
+      height: 14px;
+      pointer-events: none;
+    }
+  </html:style>
+  <html:div id="lz-switcher-wrap">
+    <html:div id="lz-switcher-pill">
+      <html:div id="lz-switcher-tabs" class="lz-sw-tabs"></html:div>
+      <html:div class="lz-sw-sep"></html:div>
+      <html:button id="lz-switcher-add" type="button" class="lz-sw-add" title="New web panel tab" aria-label="New web panel tab">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M8 3.25v9.5M3.25 8h9.5"/>
+        </svg>
+      </html:button>
+    </html:div>
+  </html:div>
+</window>
