@@ -178,25 +178,10 @@
       }
     }
   }
-
-  /* Optically center the resting URL text relative to the full macOS Little Zen top bar
-     (traffic lights + optional back button on the left vs compact open button on the right).
-     Using margin-inline-end shifts the box itself so both .urlbar-input and Zia's
-     position:absolute #zia-url-title/#zia-url-plain center identically. */
-  @media (min-width: 360px) {
-    :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
-      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
-        margin-inline-end: 26px !important;
-      }
-
-      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
-        margin-inline-end: 60px !important;
-      }
-    }
-  }
 }
 
-/* Compact "Open in Space" into a pop-out icon + space picker chevron below 520px */
+/* Compact "Open in Space" into a pop-out icon + space picker chevron below 520px,
+   and optically center the resting URL text across the full Little Zen top bar. */
 @media (max-width: 520px) {
   :root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
     & #zen-little-window-open-label {
@@ -226,6 +211,33 @@
 
     & #zen-little-window-spaces-button {
       padding-inline: 6px !important;
+    }
+  }
+
+  /* Using margin-inline shifts .urlbar-input-box itself so both .urlbar-input and Zia's
+     position:absolute #zia-url-title/#zia-url-plain center identically, while clamp()
+     guarantees at least ~95-100px of readable URL text at very narrow panel widths. */
+  @media (min-width: 340px) {
+    /* macOS: traffic lights + optional back button on the left vs compact open button on the right */
+    :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
+      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
+        margin-inline-end: clamp(0px, calc(100vw - 292px), 26px) !important;
+      }
+
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
+        margin-inline-end: clamp(0px, calc(100vw - 324px), 60px) !important;
+      }
+    }
+
+    /* Windows: compact open button + optional back button on the left vs caption buttons on the right */
+    :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
+      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
+        margin-inline-start: clamp(0px, calc(100vw - 388px), 92px) !important;
+      }
+
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]) .urlbar-input-box {
+        margin-inline-start: clamp(0px, calc(100vw - 418px), 62px) !important;
+      }
     }
   }
 }
