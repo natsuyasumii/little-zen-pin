@@ -1,6 +1,6 @@
 # Pin Little Zen & Web Panel
 
-A Sine mod that lets you pin a Little Zen window so it always stays on top of any app!
+A Sine mod that lets you pin any Little Zen window so it always stays visible and on top of any app!
 
 ## Features
 
