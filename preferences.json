@@ -1,0 +1,20 @@
+[
+  {
+    "type": "checkbox",
+    "label": "Enable edge snapping (webpanels)",
+    "property": "extensions.little-zen-pin.enable-webpanels",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "label": "Enable tab switcher for Little Zen",
+    "property": "extensions.little-zen-pin.enable-tab-switcher",
+    "defaultValue": true
+  },
+  {
+    "type": "checkbox",
+    "label": "Dynamic site-colored topbar in Little Zen",
+    "property": "extensions.little-zen-pin.site-color",
+    "defaultValue": true
+  }
+]

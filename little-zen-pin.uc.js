@@ -42,8 +42,16 @@
   const PREF_DOCK_EDGE = "extensions.little-zen-pin.dock-edge";
   const PREF_WIDGET_PLACED = "extensions.little-zen-pin.widget-placed";
   const PREF_SITE_COLOR = "extensions.little-zen-pin.site-color";
+  const PREF_ENABLE_WEBPANELS = "extensions.little-zen-pin.enable-webpanels";
+  const PREF_ENABLE_TAB_SWITCHER =
+    "extensions.little-zen-pin.enable-tab-switcher";
   const SWITCHER_CHROME_URI =
     "chrome://sine/content/little-zen-pin/switcher.xhtml";
+
+  const isWebpanelsEnabled = () =>
+    Services.prefs.getBoolPref(PREF_ENABLE_WEBPANELS, true);
+  const isTabSwitcherEnabled = () =>
+    Services.prefs.getBoolPref(PREF_ENABLE_TAB_SWITCHER, true);
 
   const DEFAULT_PANEL_WIDTH = 420;
   const MIN_PANEL_WIDTH = 320;
@@ -1669,6 +1677,9 @@
   }
 
   function ensureToolbarWidget() {
+    if (!isWebpanelsEnabled()) {
+      return;
+    }
     const defaultArea = getDefaultWidgetArea();
     const existing = CUI.getWidget(PANEL_WIDGET_ID);
     if (!existing || existing.provider !== CUI.PROVIDER_API) {
@@ -1685,6 +1696,7 @@
             node.hidden = true;
             return;
           }
+          node.hidden = !isWebpanelsEnabled();
           node.setAttribute("context", PANEL_CONTEXT_ID);
           if (!node.__littleZenPanelBound) {
             node.__littleZenPanelBound = true;
@@ -1928,12 +1940,14 @@
     // The button is a plain launcher (open / bring to front), never a toggle,
     // so it carries no pressed state; only the icon follows the dock edge.
     function syncToolbarButton(specificNode = null) {
+      const enabled = isWebpanelsEnabled();
       const edge = getDockEdge();
       const tip = isPanelAlive()
         ? "Bring Little Zen panel to front"
         : "Open Little Zen panel";
       const targets = specificNode ? [specificNode] : getButtonNodes();
       for (const btn of targets) {
+        btn.hidden = !enabled;
         btn.removeAttribute("panel-open");
         btn.removeAttribute("aria-pressed");
         btn.setAttribute("dock-edge", edge);
@@ -2233,7 +2247,7 @@
     }
 
     function adoptPanelWindow(lw, edge) {
-      if (!lw || lw.closed || !isLittleZenWindow(lw)) {
+      if (!isWebpanelsEnabled() || !lw || lw.closed || !isLittleZenWindow(lw)) {
         return;
       }
       // Ensure this Little Zen window is only attached to one main browser window.
@@ -2276,11 +2290,17 @@
     }
 
     async function openNewPanel() {
+      if (!isWebpanelsEnabled()) {
+        return null;
+      }
       const { ZenLittleWindow } = ChromeUtils.importESModule(
         "resource:///modules/zen/littlewindow/ZenLittleWindow.sys.mjs"
       );
       const { urls, activeIndex } = getSavedPanelTabs();
-      const initialUrl = urls[0] || "about:blank";
+      const restoreMulti = isTabSwitcherEnabled() && urls.length > 1;
+      const initialUrl = restoreMulti
+        ? urls[0] || "about:blank"
+        : urls[activeIndex] || urls[0] || "about:blank";
       const lw = ZenLittleWindow.open({
         openerWindow: window,
         url: initialUrl,
@@ -2332,7 +2352,7 @@
         return null;
       }
 
-      if (urls.length > 1 && lw.gBrowser) {
+      if (restoreMulti && lw.gBrowser) {
         if (lw.gZenWorkspaces?.promiseInitialized) {
           await Promise.race([
             lw.gZenWorkspaces.promiseInitialized.catch(() => {}),
@@ -2393,6 +2413,9 @@
     // Opens the panel, or brings the existing one to the foreground. Whether
     // it then stays above other windows is left to its own Pin button.
     async function showPanel({ snap = false } = {}) {
+      if (!isWebpanelsEnabled()) {
+        return null;
+      }
       if (!isPanelAlive()) {
         return openNewPanel();
       }
@@ -2484,6 +2507,22 @@
       mainPopupSet.append(popup);
     }
 
+    const onWebpanelsPrefChanged = () => {
+      if (state.unloaded) {
+        return;
+      }
+      if (isWebpanelsEnabled()) {
+        ensureToolbarWidget();
+        syncToolbarButton();
+      } else {
+        hideDragOverlay();
+        state.snapped = false;
+        stopTrackingMainWindow();
+        syncToolbarButton();
+      }
+    };
+    Services.prefs.addObserver(PREF_ENABLE_WEBPANELS, onWebpanelsPrefChanged);
+
     window.addEventListener("resize", () => {
       if (isPanelShown() && state.snapped) {
         syncDockGeometry();
@@ -2498,6 +2537,10 @@
       "unload",
       () => {
         state.unloaded = true;
+        Services.prefs.removeObserver(
+          PREF_ENABLE_WEBPANELS,
+          onWebpanelsPrefChanged
+        );
         hideDragOverlay();
         stopTrackingMainWindow();
         closePanel();
@@ -2709,7 +2752,12 @@
         const dropWin = drag.activeMainWin;
         const dropSide = drag.activeSide;
         const shouldSnap =
-          !drag.isResize && drag.hasMoved && dropWin && !dropWin.closed && dropSide;
+          isWebpanelsEnabled() &&
+          !drag.isResize &&
+          drag.hasMoved &&
+          dropWin &&
+          !dropWin.closed &&
+          dropSide;
         clearDragOverlay();
         drag.active = false;
         drag.isResize = false;
@@ -2737,6 +2785,7 @@
       if (!curBounds) {
         return;
       }
+      const webpanelsOn = isWebpanelsEnabled();
       if (!drag.active) {
         drag.active = true;
         drag.isResize = !!forceResize;
@@ -2747,7 +2796,7 @@
         drag.startCursor = hasCursor
           ? { x: cursorScreenX, y: cursorScreenY }
           : null;
-        drag.cachedMainWins = cacheMainWindowsForDrag();
+        drag.cachedMainWins = webpanelsOn ? cacheMainWindowsForDrag() : null;
         window.__littleZenSwitcher?.beginFollow();
       }
 
@@ -2755,7 +2804,10 @@
       // both moves and resizes.
       window.__littleZenSwitcher?.followRect(curBounds);
 
-      if (drag.isResize) {
+      if (!webpanelsOn || drag.isResize) {
+        if (!webpanelsOn && drag.activeMainWin) {
+          clearDragOverlay();
+        }
         return;
       }
       if (
@@ -2833,8 +2885,18 @@
       });
     }
 
+    const onWebpanelsPrefChanged = () => {
+      if (!isWebpanelsEnabled()) {
+        clearDragOverlay();
+      }
+    };
+    Services.prefs.addObserver(PREF_ENABLE_WEBPANELS, onWebpanelsPrefChanged);
+
     drag.idleTimer = window.setInterval(() => {
       if (drag.active || window.closed) {
+        return;
+      }
+      if (!isWebpanelsEnabled() && !isTabSwitcherEnabled()) {
         return;
       }
       const ds = getDragState(window);
@@ -2982,6 +3044,10 @@
     window.addEventListener(
       "unload",
       () => {
+        Services.prefs.removeObserver(
+          PREF_ENABLE_WEBPANELS,
+          onWebpanelsPrefChanged
+        );
         if (drag.idleTimer) {
           window.clearInterval(drag.idleTimer);
           drag.idleTimer = null;
@@ -3667,7 +3733,7 @@
     }
 
     function shouldDisplay() {
-      if (destroyed || window.closed || !ready) {
+      if (destroyed || window.closed || !ready || !isTabSwitcherEnabled()) {
         return false;
       }
       if (
@@ -4012,8 +4078,50 @@
       );
     }
 
+    function closeSwitcherWindow() {
+      ready = false;
+      isShown = false;
+      following = false;
+      lockedPlaceOnLeft = null;
+      followCache = null;
+      if (renderRaf) {
+        window.cancelAnimationFrame(renderRaf);
+        renderRaf = 0;
+      }
+      tabButtons.clear();
+      try {
+        teardownSwitcherNativeWindow(getLivePillHwnd(), getLiveLwHwnd());
+      } catch {
+        // Ignore teardown error.
+      }
+      try {
+        if (pillWin && !pillWin.closed) {
+          pillWin.close();
+        }
+      } catch {
+        // Ignore teardown error.
+      }
+      pillWin = null;
+      cachedPillHwnd = null;
+      configuredPillKey = null;
+      pillDoc = null;
+      wrapEl = null;
+      pillEl = null;
+      tabsBox = null;
+      lastX = null;
+      lastY = null;
+      lastW = 0;
+      lastH = 0;
+    }
+
     function openSwitcherWindow() {
-      if (destroyed || window.closed || pillWin || isUrlbarOnlyMode()) {
+      if (
+        destroyed ||
+        window.closed ||
+        pillWin ||
+        !isTabSwitcherEnabled() ||
+        isUrlbarOnlyMode()
+      ) {
         return;
       }
       try {
@@ -4030,12 +4138,14 @@
       }
 
       const onLoad = () => {
-        if (destroyed || window.closed || !pillWin || pillWin.closed) {
-          try {
-            pillWin?.close();
-          } catch {
-            // Ignore close error.
-          }
+        if (
+          destroyed ||
+          window.closed ||
+          !isTabSwitcherEnabled() ||
+          !pillWin ||
+          pillWin.closed
+        ) {
+          closeSwitcherWindow();
           return;
         }
         pillDoc = pillWin.document;
@@ -4120,6 +4230,9 @@
     }
 
     const attrObs = new MutationObserver(() => {
+      if (!isTabSwitcherEnabled()) {
+        return;
+      }
       if (!isUrlbarOnlyMode() && !pillWin) {
         openSwitcherWindow();
       } else {
@@ -4133,6 +4246,25 @@
         "zen-little-window-expanding",
       ],
     });
+
+    const onTabSwitcherPrefChanged = () => {
+      if (destroyed || window.closed) {
+        return;
+      }
+      if (isTabSwitcherEnabled()) {
+        if (!pillWin && !isUrlbarOnlyMode()) {
+          openSwitcherWindow();
+        } else {
+          syncPosition();
+        }
+      } else {
+        closeSwitcherWindow();
+      }
+    };
+    Services.prefs.addObserver(
+      PREF_ENABLE_TAB_SWITCHER,
+      onTabSwitcherPrefChanged
+    );
 
     const onSizeModeChange = () => {
       syncPosition();
@@ -4149,11 +4281,10 @@
       "unload",
       () => {
         destroyed = true;
-        ready = false;
-        if (renderRaf) {
-          window.cancelAnimationFrame(renderRaf);
-          renderRaf = 0;
-        }
+        Services.prefs.removeObserver(
+          PREF_ENABLE_TAB_SWITCHER,
+          onTabSwitcherPrefChanged
+        );
         attrObs.disconnect();
         if (tc) {
           tc.removeEventListener("TabOpen", scheduleRender);
@@ -4163,28 +4294,16 @@
         }
         window.removeEventListener("sizemodechange", onSizeModeChange);
         window.removeEventListener("activate", onActivate);
-        tabButtons.clear();
-        try {
-          teardownSwitcherNativeWindow(getLivePillHwnd(), getLiveLwHwnd());
-        } catch {
-          // Ignore teardown error.
-        }
-        try {
-          if (pillWin && !pillWin.closed) {
-            pillWin.close();
-          }
-        } catch {
-          // Ignore teardown error.
-        }
-        pillWin = null;
-        cachedPillHwnd = null;
-        configuredPillKey = null;
+        closeSwitcherWindow();
       },
       { once: true }
     );
 
     window.__littleZenSwitcher = {
       refresh: () => {
+        if (!isTabSwitcherEnabled()) {
+          return;
+        }
         if (ready) {
           renderTabs();
         } else if (!pillWin && !isUrlbarOnlyMode()) {
@@ -4204,7 +4323,7 @@
       },
     };
 
-    if (!isUrlbarOnlyMode()) {
+    if (isTabSwitcherEnabled() && !isUrlbarOnlyMode()) {
       openSwitcherWindow();
     }
   }

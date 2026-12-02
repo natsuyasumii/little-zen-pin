@@ -25,8 +25,16 @@ Standalone Zen mod that turns **Little Zen** into an edge-docked, webpanel-style
 - **macOS:** Supported (`AppKit` + `CoreGraphics` + `libobjc` via `js-ctypes`, Apple Silicon & Intel).
 - **Linux:** Not yet implemented (the script exits cleanly without modifying Linux windows).
 
+## Preferences (Sine Mod Settings)
+
+- **Enable edge snapping (webpanels)** (`extensions.little-zen-pin.enable-webpanels`, default `true`) — toggles the toolbar launcher button, edge docking, and drag-to-snap dropzones.
+- **Enable tab switcher for Little Zen** (`extensions.little-zen-pin.enable-tab-switcher`, default `true`) — toggles the floating multi-tab switcher pill beside Little Zen.
+- **Dynamic site-colored topbar in Little Zen** (`extensions.little-zen-pin.site-color`, default `true`) — toggles adaptive webpage-tinted topbar colors.
+
 ## Files
 
 - `theme.json` — Sine mod manifest targeting `chrome://browser/content/browser.xhtml`.
-- `chrome.css` — Styles both `#little-zen-panel-button` (main toolbar) and `#zen-little-window-pin-button` (Little Zen titlebar), and hides the `Ctrl+O` shortcut badge when docked narrow (`max-width: 560px`) to leave more room for the URL.
-- `little-zen-pin.uc.js` — Implements both the Little Zen pin toggle and the main window's edge-docked Little Zen controller.
+- `preferences.json` — Sine mod settings definition.
+- `chrome.css` — Styles `#little-zen-panel-button`, `#zen-little-window-pin-button`, the dynamic site-colored topbar, drag-to-snap dropzones, and narrow-width URL bar layout.
+- `switcher.xhtml` — Minimal borderless floating tab switcher pill window.
+- `little-zen-pin.uc.js` — Implements the Little Zen pin toggle, edge-docked side panel controller, drag-to-snap, site color sampler, and floating tab switcher.

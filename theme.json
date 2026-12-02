@@ -7,6 +7,7 @@
   "style": {
     "chrome": "chrome.css"
   },
+  "preferences": "preferences.json",
   "scripts": {
     "little-zen-pin.uc.js": {
       "include": [
