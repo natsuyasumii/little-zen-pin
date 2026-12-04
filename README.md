@@ -12,6 +12,10 @@ A Sine mod that lets you pin any Little Zen window so it always stays visible an
 - Run multiple websites in the same Little Zen window! Easily swap between them without needing to reload the page.
 - Can be disabled in settings.
 
+**Request Mobile Website (Little Zen only)**
+- Adds a **Request Mobile Website** toggle under Settings in Little Zen's Site Data / Extensions menu.
+- Switches that Little Zen tab to a mobile User-Agent + touch emulation, remembers it per panel tab, and cleanly resets back to desktop if you open the tab in a full Space.
+
 **Little Zen windows can snap to edges now!**
 - Little Zen windows can be dragged to snap to the side of the browser like a web panel.
 - Adds a dedicated toolbar button to show/hide the web panel.

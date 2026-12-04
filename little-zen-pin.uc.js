@@ -1573,7 +1573,11 @@
     );
   }
 
-  function appendLittleTab(lw, url = "about:blank", { inBackground = false } = {}) {
+  function appendLittleTab(
+    lw,
+    url = "about:blank",
+    { inBackground = false, mobile = false } = {}
+  ) {
     if (!lw?.gBrowser) {
       return null;
     }
@@ -1582,7 +1586,8 @@
       ? existingTabs[existingTabs.length - 1]._tPos + 1
       : lw.gBrowser.tabs.length;
     const containerId = lw.gZenLittleWindow?.userContextId ?? 0;
-    const tab = lw.gBrowser.addTrustedTab(url, {
+    const initialUrl = mobile && url !== "about:blank" ? "about:blank" : url;
+    const tab = lw.gBrowser.addTrustedTab(initialUrl, {
       inBackground,
       userContextId: containerId,
       index: endIndex,
@@ -1596,7 +1601,71 @@
         // Ignore if already at the end.
       }
     }
+    if (tab && mobile) {
+      setTabMobileMode(tab, true, { reload: false });
+      if (url && url !== "about:blank") {
+        try {
+          tab.linkedBrowser.loadURI(Services.io.newURI(url), {
+            triggeringPrincipal:
+              Services.scriptSecurityManager.getSystemPrincipal(),
+          });
+        } catch {
+          // Ignore malformed persisted URLs.
+        }
+      }
+    }
     return tab || null;
+  }
+
+  const MOBILE_ATTR = "lz-mobile-site";
+  const MOBILE_FF_VER = parseInt(Services.appinfo.platformVersion, 10) || 136;
+  const MOBILE_USER_AGENT = `Mozilla/5.0 (Android 15; Mobile; rv:${MOBILE_FF_VER}.0) Gecko/${MOBILE_FF_VER}.0 Firefox/${MOBILE_FF_VER}.0`;
+  const MOBILE_PLATFORM = "Linux armv8l";
+
+  function applyMobileModeToBrowser(browser, enabled) {
+    const bc = browser?.browsingContext;
+    if (!bc) {
+      return;
+    }
+    try {
+      bc.customUserAgent = enabled ? MOBILE_USER_AGENT : "";
+      if ("customPlatform" in bc) {
+        bc.customPlatform = enabled ? MOBILE_PLATFORM : "";
+      }
+      if ("touchEventsOverride" in bc) {
+        bc.touchEventsOverride = enabled ? "enabled" : "none";
+      }
+      if (typeof bc.setRDMPaneMaxTouchPoints === "function") {
+        bc.setRDMPaneMaxTouchPoints(enabled ? 5 : 0);
+      }
+    } catch {
+      // Ignore dead browsingContext during teardown.
+    }
+  }
+
+  function setTabMobileMode(tab, enabled, { reload = false } = {}) {
+    if (!tab || tab.closing) {
+      return;
+    }
+    if (enabled) {
+      tab.setAttribute(MOBILE_ATTR, "true");
+    } else {
+      tab.removeAttribute(MOBILE_ATTR);
+    }
+    const browser = tab.linkedBrowser;
+    applyMobileModeToBrowser(browser, enabled);
+    if (reload && browser?.currentURI?.spec && browser.currentURI.spec !== "about:blank") {
+      try {
+        const gB = tab.ownerGlobal?.gBrowser;
+        if (gB && gB.selectedTab === tab) {
+          gB.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
+        } else {
+          browser.reloadWithFlags(Ci.nsIWebNavigation.LOAD_FLAGS_BYPASS_CACHE);
+        }
+      } catch {
+        // Ignore reload errors on closing tabs.
+      }
+    }
   }
 
   function isPersistablePanelUrl(url) {
@@ -1621,35 +1690,50 @@
   }
 
   function getSavedPanelTabs() {
-    let urls = [];
+    let entries = [];
     try {
       const raw = Services.prefs.getStringPref(PREF_PANEL_TABS, "");
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          urls = parsed.filter(isPersistablePanelUrl);
+          entries = parsed
+            .map((item) => {
+              if (typeof item === "string") {
+                return { url: item, mobile: false };
+              }
+              if (item && typeof item === "object" && typeof item.url === "string") {
+                return { url: item.url, mobile: !!item.mobile };
+              }
+              return null;
+            })
+            .filter((entry) => entry && isPersistablePanelUrl(entry.url));
         }
       }
     } catch {
-      urls = [];
+      entries = [];
     }
-    if (!urls.length) {
+    if (!entries.length) {
       const last = getLastPanelUrl();
       if (isPersistablePanelUrl(last)) {
-        urls = [last];
+        entries = [{ url: last, mobile: false }];
       }
     }
     const rawIdx = Services.prefs.getIntPref(PREF_ACTIVE_TAB, 0);
-    const activeIndex = urls.length
-      ? Math.max(0, Math.min(urls.length - 1, rawIdx))
+    const activeIndex = entries.length
+      ? Math.max(0, Math.min(entries.length - 1, rawIdx))
       : 0;
-    return { urls, activeIndex };
+    return {
+      entries,
+      urls: entries.map((e) => e.url),
+      activeIndex,
+    };
   }
 
   function savePanelTabsFromWindow(lw) {
     const tabs = getRealLittleTabs(lw);
     const selectedTab = lw?.gBrowser?.selectedTab;
-    const urls = [];
+    const saved = [];
+    let lastActiveUrl = "";
     let activeIndex = 0;
     for (const tab of tabs) {
       const spec = tab.linkedBrowser?.currentURI?.spec;
@@ -1657,14 +1741,21 @@
         continue;
       }
       if (tab === selectedTab) {
-        activeIndex = urls.length;
+        activeIndex = saved.length;
+        lastActiveUrl = spec;
       }
-      urls.push(spec);
+      const mobile = tab.hasAttribute(MOBILE_ATTR);
+      saved.push(mobile ? { url: spec, mobile: true } : spec);
     }
-    if (urls.length) {
-      Services.prefs.setStringPref(PREF_PANEL_TABS, JSON.stringify(urls));
+    if (saved.length) {
+      Services.prefs.setStringPref(PREF_PANEL_TABS, JSON.stringify(saved));
       Services.prefs.setIntPref(PREF_ACTIVE_TAB, activeIndex);
-      Services.prefs.setStringPref(PREF_LAST_URL, urls[activeIndex]);
+      if (!lastActiveUrl) {
+        const activeItem = saved[activeIndex];
+        lastActiveUrl =
+          typeof activeItem === "string" ? activeItem : activeItem.url;
+      }
+      Services.prefs.setStringPref(PREF_LAST_URL, lastActiveUrl);
     }
   }
 
@@ -2296,14 +2387,17 @@
       const { ZenLittleWindow } = ChromeUtils.importESModule(
         "resource:///modules/zen/littlewindow/ZenLittleWindow.sys.mjs"
       );
-      const { urls, activeIndex } = getSavedPanelTabs();
-      const restoreMulti = isTabSwitcherEnabled() && urls.length > 1;
-      const initialUrl = restoreMulti
-        ? urls[0] || "about:blank"
-        : urls[activeIndex] || urls[0] || "about:blank";
+      const { entries, activeIndex } = getSavedPanelTabs();
+      const restoreMulti = isTabSwitcherEnabled() && entries.length > 1;
+      const initialEntry = restoreMulti
+        ? entries[0] || { url: "about:blank", mobile: false }
+        : entries[activeIndex] || entries[0] || { url: "about:blank", mobile: false };
+      const initialUrl = initialEntry.url || "about:blank";
+      const deferInitialMobileLoad =
+        !!initialEntry.mobile && initialUrl !== "about:blank";
       const lw = ZenLittleWindow.open({
         openerWindow: window,
-        url: initialUrl,
+        url: deferInitialMobileLoad ? "about:blank" : initialUrl,
       });
       if (!lw) {
         return null;
@@ -2352,6 +2446,23 @@
         return null;
       }
 
+      if (initialEntry.mobile) {
+        const firstTab = getRealLittleTabs(lw)[0] || lw.gBrowser?.selectedTab;
+        if (firstTab) {
+          setTabMobileMode(firstTab, true, { reload: !deferInitialMobileLoad });
+          if (deferInitialMobileLoad) {
+            try {
+              firstTab.linkedBrowser.loadURI(Services.io.newURI(initialUrl), {
+                triggeringPrincipal:
+                  Services.scriptSecurityManager.getSystemPrincipal(),
+              });
+            } catch {
+              // Ignore malformed persisted URLs.
+            }
+          }
+        }
+      }
+
       if (restoreMulti && lw.gBrowser) {
         if (lw.gZenWorkspaces?.promiseInitialized) {
           await Promise.race([
@@ -2363,9 +2474,13 @@
           return null;
         }
         let targetActiveTab = null;
-        for (let i = 1; i < urls.length; i++) {
+        for (let i = 1; i < entries.length; i++) {
           const isTarget = i === activeIndex;
-          const t = appendLittleTab(lw, urls[i], { inBackground: !isTarget });
+          const entry = entries[i];
+          const t = appendLittleTab(lw, entry.url, {
+            inBackground: !isTarget,
+            mobile: entry.mobile,
+          });
           if (isTarget && t) {
             targetActiveTab = t;
           }
@@ -2399,7 +2514,7 @@
       lw.setTimeout(resync, 60);
       lw.setTimeout(resync, 180);
 
-      if (!urls.length && lw.gURLBar) {
+      if (!entries.length && lw.gURLBar) {
         lw.setTimeout(() => {
           if (!lw.closed) {
             lw.gURLBar.focus();
@@ -2523,6 +2638,37 @@
     };
     Services.prefs.addObserver(PREF_ENABLE_WEBPANELS, onWebpanelsPrefChanged);
 
+    const onMainTabOpen = (event) => {
+      const tab = event.target;
+      if (!tab) {
+        return;
+      }
+      const clearIfAdoptedMobile = () => {
+        if (tab.closing) {
+          return;
+        }
+        const bc = tab.linkedBrowser?.browsingContext;
+        if (
+          tab.hasAttribute?.(MOBILE_ATTR) ||
+          bc?.customUserAgent === MOBILE_USER_AGENT
+        ) {
+          setTabMobileMode(tab, false, { reload: false });
+        }
+      };
+      clearIfAdoptedMobile();
+      try {
+        tab.linkedBrowser?.addEventListener(
+          "SwapDocShells",
+          clearIfAdoptedMobile,
+          { once: true }
+        );
+      } catch {
+        // Ignore teardown errors.
+      }
+      Promise.resolve().then(clearIfAdoptedMobile);
+    };
+    window.gBrowser?.tabContainer?.addEventListener("TabOpen", onMainTabOpen);
+
     window.addEventListener("resize", () => {
       if (isPanelShown() && state.snapped) {
         syncDockGeometry();
@@ -2537,6 +2683,14 @@
       "unload",
       () => {
         state.unloaded = true;
+        try {
+          window.gBrowser?.tabContainer?.removeEventListener(
+            "TabOpen",
+            onMainTabOpen
+          );
+        } catch {
+          // Ignore teardown errors.
+        }
         Services.prefs.removeObserver(
           PREF_ENABLE_WEBPANELS,
           onWebpanelsPrefChanged
@@ -4328,12 +4482,177 @@
     }
   }
 
+  // ===========================================================================
+  // Little Zen window: Request Mobile Website toggle in #zen-unified-site-data-panel
+  // ===========================================================================
+
+  function initLittleZenMobileSite() {
+    if (!isLittleZenWindow(window)) {
+      return;
+    }
+    const MOBILE_ITEM_ID = "lz-site-data-mobile-item";
+    const panel = document.getElementById("zen-unified-site-data-panel");
+
+    function syncTabBrowserMobileState(tab) {
+      if (!tab || tab.closing || !tab.hasAttribute(MOBILE_ATTR)) {
+        return;
+      }
+      applyMobileModeToBrowser(tab.linkedBrowser, true);
+    }
+
+    function toggleActiveTabMobile() {
+      const tab = window.gBrowser?.selectedTab;
+      if (!tab || tab.closing) {
+        return false;
+      }
+      const next = !tab.hasAttribute(MOBILE_ATTR);
+      setTabMobileMode(tab, next, { reload: true });
+      savePanelTabsFromWindow(window);
+      return next;
+    }
+
+    function injectMobileSettingItem() {
+      if (!isLittleZenWindow(window) || window.closed) {
+        return;
+      }
+      const list = document.getElementById("zen-site-data-settings-list");
+      const section = list?.closest(".zen-site-data-section");
+      if (!list || !section) {
+        return;
+      }
+      document.getElementById(MOBILE_ITEM_ID)?.remove();
+
+      const activeTab = window.gBrowser?.selectedTab;
+      const enabled = !!activeTab?.hasAttribute(MOBILE_ATTR);
+
+      const item = document.createXULElement("hbox");
+      item.id = MOBILE_ITEM_ID;
+      item.classList.add(
+        "permission-popup-permission-item",
+        "permission-popup-permission-item-lz-mobile"
+      );
+      item.setAttribute("align", "center");
+      item.setAttribute("role", "button");
+      item.setAttribute("state", enabled ? "allow" : "block");
+
+      const img = document.createXULElement("toolbarbutton");
+      img.classList.add(
+        "permission-popup-permission-icon",
+        "zen-site-data-permission-icon",
+        "lz-permission-mobile-icon"
+      );
+      img.setAttribute("closemenu", "none");
+
+      const labelContainer = document.createXULElement("vbox");
+      labelContainer.setAttribute("flex", "1");
+      labelContainer.setAttribute("align", "start");
+      labelContainer.classList.add("permission-popup-permission-label-container");
+
+      const nameLabel = document.createXULElement("label");
+      nameLabel.setAttribute("flex", "1");
+      nameLabel.setAttribute("class", "permission-popup-permission-label");
+      nameLabel.textContent = "Request Mobile Website";
+
+      const stateLabel = document.createXULElement("label");
+      stateLabel.setAttribute(
+        "class",
+        "zen-permission-popup-permission-state-label"
+      );
+      stateLabel.textContent = enabled ? "Enabled" : "Off";
+
+      labelContainer.append(nameLabel, stateLabel);
+      item.append(img, labelContainer);
+
+      item.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const next = toggleActiveTabMobile();
+        item.setAttribute("state", next ? "allow" : "block");
+        stateLabel.textContent = next ? "Enabled" : "Off";
+        try {
+          panel?.hidePopup();
+        } catch {
+          // Ignore if already closed.
+        }
+      });
+
+      list.append(item);
+      section.hidden = false;
+    }
+
+    const onPopupShowing = () => {
+      injectMobileSettingItem();
+      Promise.resolve().then(() => {
+        if (!window.closed && panel && panel.state !== "closed") {
+          injectMobileSettingItem();
+        }
+      });
+    };
+    panel?.addEventListener("popupshowing", onPopupShowing);
+
+    const tc = window.gBrowser?.tabContainer;
+    const onRemotenessChange = (event) => {
+      syncTabBrowserMobileState(event.target);
+    };
+    const onTabClose = (event) => {
+      const tab = event.target;
+      const adopterWin = event.detail?.adoptedBy?.ownerGlobal;
+      if (
+        tab?.hasAttribute?.(MOBILE_ATTR) &&
+        adopterWin &&
+        !isLittleZenWindow(adopterWin)
+      ) {
+        setTabMobileMode(tab, false, { reload: false });
+      }
+    };
+    tc?.addEventListener("TabRemotenessChange", onRemotenessChange);
+    tc?.addEventListener("TabClose", onTabClose);
+
+    const progressListener = {
+      onLocationChange(browser, webProgress) {
+        if (!webProgress.isTopLevel) {
+          return;
+        }
+        const tab = window.gBrowser?.getTabForBrowser?.(browser);
+        syncTabBrowserMobileState(tab);
+      },
+    };
+    window.gBrowser?.addTabsProgressListener(progressListener);
+
+    window.addEventListener(
+      "unload",
+      () => {
+        panel?.removeEventListener("popupshowing", onPopupShowing);
+        try {
+          tc?.removeEventListener("TabRemotenessChange", onRemotenessChange);
+          tc?.removeEventListener("TabClose", onTabClose);
+          window.gBrowser?.removeTabsProgressListener(progressListener);
+        } catch {
+          // Ignore teardown errors.
+        }
+      },
+      { once: true }
+    );
+
+    window.__littleZenMobile = {
+      isEnabled: () => !!window.gBrowser?.selectedTab?.hasAttribute(MOBILE_ATTR),
+      toggle: toggleActiveTabMobile,
+      setEnabled: (val, opts) => {
+        const tab = window.gBrowser?.selectedTab;
+        if (tab) {
+          setTabMobileMode(tab, !!val, opts);
+          savePanelTabsFromWindow(window);
+        }
+      },
+    };
+  }
+
   function start() {
     if (isLittleZenWindow(window)) {
       initLittleZenPinButton();
       initLittleZenDragSnap();
       initLittleZenSiteColor();
       initLittleZenTabSwitcher();
+      initLittleZenMobileSite();
     } else {
       initMainBrowserPanel();
     }

@@ -515,3 +515,12 @@
     transform: scaleX(-1);
   }
 }
+
+/* Request Mobile Website row inside Little Zen's #zen-unified-site-data-panel */
+.lz-permission-mobile-icon {
+  list-style-image: url("chrome://sine/content/little-zen-pin/icons/mobile.svg");
+}
+
+:root#main-window:not([zen-little-window]) #lz-site-data-mobile-item {
+  display: none !important;
+}
