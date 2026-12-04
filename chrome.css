@@ -180,14 +180,71 @@
   & #urlbar:not([breakout-extend]) :is(#zia-url-title, #zia-url-plain) {
     justify-content: safe center !important;
   }
+
+  /* Windows: move site-settings (#identity-box) and copy-link buttons to the LEFT side
+     of the URL bar to naturally counterbalance the wider right-side window caption buttons,
+     while keeping them on the right on macOS ([zen-window-buttons-reversed]). */
+  &:not([zen-window-buttons-reversed]) #urlbar:not([breakout-extend]) {
+    & #zen-little-window-pin-button {
+      order: -10 !important;
+    }
+
+    & #identity-box {
+      order: -6 !important;
+      margin-inline: 0 !important;
+    }
+
+    & #zen-copy-url-button {
+      order: -5 !important;
+    }
+
+    & #page-action-buttons {
+      order: -4 !important;
+    }
+  }
 }
 
-/* Free up room in Little Zen's URL bar when docked/narrow; keep the copy-link button
-   always visible on the right and reveal other secondary icons cleanly on hover.
-   Never collapse #identity-box or action icons while a popup anchored inside #urlbar is open,
-   otherwise moving the cursor off #urlbar destroys the popup anchor's frame on Windows. */
+/* macOS: tuck secondary URL bar icons at rest when docked/narrow (<= 720px), keeping copy-link visible.
+   Never collapse #identity-box or action icons while a popup anchored inside #urlbar is open. */
 @media (max-width: 720px) {
-  :root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
+  :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
+    & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) {
+      & #identity-box:not([open]):not(:has([open], [showing])),
+      & #zen-site-data-icon-button:not([open]):not([showing]),
+      & #page-action-buttons > :not(#zia-copy-link-button, #zen-copy-url-button, [open], [showing]) {
+        display: none !important;
+      }
+
+      & #page-action-buttons {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+    }
+
+    & #urlbar:is(:hover, [focused], [has-popup-open]):not([breakout-extend]),
+    & #urlbar:has([open], [showing]):not([breakout-extend]) {
+      & #identity-box,
+      & #page-action-buttons {
+        opacity: 1 !important;
+        pointer-events: auto !important;
+      }
+    }
+  }
+}
+
+/* Windows: keep both site-settings and copy-link visible on the left above 420px (balancing the
+   caption buttons on the right); only tuck secondary icons at rest below 420px. */
+@media (min-width: 421px) {
+  :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
+    & #urlbar:not([breakout-extend]) :is(#identity-box, #zen-site-data-icon-button, #zen-copy-url-button, #zia-copy-link-button) {
+      opacity: 1 !important;
+      pointer-events: auto !important;
+    }
+  }
+}
+
+@media (max-width: 420px) {
+  :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
     & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) {
       & #identity-box:not([open]):not(:has([open], [showing])),
       & #zen-site-data-icon-button:not([open]):not([showing]),
@@ -214,28 +271,58 @@
 
 /* Optically center the resting URL text across the full Little Zen top bar.
    Using margin-inline shifts .urlbar-input-box itself so both .urlbar-input and Zia's
-   position:absolute #zia-url-title/#zia-url-plain center identically, while clamp()
-   guarantees at least ~95-100px of readable URL text at very narrow panel widths. */
+   position:absolute #zia-url-title/#zia-url-plain center identically. */
 @media (min-width: 340px) {
-  /* macOS: traffic lights + optional back button on the left vs compact open button on the right */
-  :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
-    & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-      margin-inline-end: clamp(0px, calc(100vw - 292px), 26px) !important;
-    }
+  /* macOS <= 720px: traffic lights + optional back button on left vs copy-link + compact open on right */
+  @media (max-width: 720px) {
+    :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
+      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+        margin-inline-end: clamp(0px, calc(100vw - 292px), 26px) !important;
+      }
 
-    & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-      margin-inline-end: clamp(0px, calc(100vw - 324px), 60px) !important;
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+        margin-inline-end: clamp(0px, calc(100vw - 324px), 60px) !important;
+      }
     }
   }
 
-  /* Windows: compact open button + optional back button on the left vs caption buttons on the right */
-  :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
-    & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-      margin-inline-start: clamp(0px, calc(100vw - 388px), 92px) !important;
+  /* macOS > 720px: #identity-box is visible on the right too, balancing the traffic lights */
+  @media (min-width: 721px) {
+    :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not([focused]):not([breakout-extend]) .urlbar-input-box {
+        margin-inline-end: 34px !important;
+      }
     }
+  }
 
-    & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-      margin-inline-start: clamp(0px, calc(100vw - 418px), 62px) !important;
+  /* Windows <= 420px: [open-in] + [pin] + [copy-link] on left (~123px) vs caption buttons on right (~159px) */
+  @media (max-width: 420px) {
+    :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
+      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+        margin-inline-start: clamp(0px, calc(100vw - 320px), 36px) !important;
+        margin-inline-end: 0px !important;
+      }
+
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+        margin-inline-start: 6px !important;
+        margin-inline-end: 0px !important;
+      }
+    }
+  }
+
+  /* Windows > 420px: [open-in] + [pin] + [sliders] + [copy-link] on left (~150px) vs right caption
+     buttons (~159px); with back button visible (~180px left), counterbalance by 21px on the right. */
+  @media (min-width: 421px) {
+    :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
+      & #urlbar:not([focused]):not([breakout-extend]) .urlbar-input-box {
+        margin-inline-start: 9px !important;
+        margin-inline-end: 0px !important;
+      }
+
+      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not([focused]):not([breakout-extend]) .urlbar-input-box {
+        margin-inline-start: 0px !important;
+        margin-inline-end: clamp(0px, calc(100vw - 360px), 21px) !important;
+      }
     }
   }
 }
