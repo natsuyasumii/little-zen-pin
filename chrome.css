@@ -102,63 +102,92 @@
   }
 }
 
-/* Free up room and prevent icon/text overlap in Little Zen's URL bar when docked narrow */
-@media (max-width: 560px) {
+/* Always keep Little Zen's "Open in Space" button compact (pop-out icon + chevron),
+   keep chrome tight, and flow URL text in flex so it never overlaps action icons. */
+:root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
+  & #zen-little-window-open-shortcut,
+  & #zen-little-window-open-label {
+    display: none !important;
+  }
+
+  & #zen-little-window-open-button {
+    padding-inline: 7px !important;
+    gap: 0 !important;
+    justify-content: center;
+    align-items: center;
+  }
+
+  & #zen-little-window-open-button::before {
+    content: "";
+    display: block;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    opacity: 0.85;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4'/%3E%3Cpath d='M13.5 2.5L7.5 8.5'/%3E%3Cpath d='M12.5 9.5v3a1.5 1.5 0 0 1-1.5 1.5h-7.5A1.5 1.5 0 0 1 2 12.5V5a1.5 1.5 0 0 1 1.5-1.5h3'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  & #zen-little-window-open-button:hover::before {
+    opacity: 1;
+  }
+
+  & #zen-little-window-spaces-button {
+    padding-inline: 6px !important;
+  }
+
+  /* Keep left and right chrome tight and symmetrical around the URL bar */
+  & #back-button {
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+  }
+
+  & #urlbar-container {
+    padding-inline: 0 !important;
+  }
+
+  /* Switch URL text from Zen's absolute-centered overlay back to flex flow so it
+     never draws underneath action icons (works both with and without Zia). */
+  & #urlbar:not([breakout-extend]) .urlbar-input-container {
+    gap: 2px;
+    min-width: 0;
+    padding-inline: 2px !important;
+    overflow: hidden;
+  }
+
+  & #urlbar:not([breakout-extend]) .urlbar-input-box {
+    position: relative !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  & #urlbar:not([breakout-extend]) .urlbar-input {
+    position: static !important;
+    inset: auto !important;
+    flex: 1 1 0 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding-inline: 2px !important;
+    text-align: center !important;
+  }
+
+  & #urlbar[focused]:not([breakout-extend]) .urlbar-input {
+    text-align: start !important;
+  }
+
+  & #urlbar:not([breakout-extend]) :is(#zia-url-title, #zia-url-plain) {
+    justify-content: safe center !important;
+  }
+}
+
+/* Free up room in Little Zen's URL bar when docked/narrow; keep the copy-link button
+   always visible on the right and reveal other secondary icons cleanly on hover.
+   Never collapse #identity-box or action icons while a popup anchored inside #urlbar is open,
+   otherwise moving the cursor off #urlbar destroys the popup anchor's frame on Windows. */
+@media (max-width: 720px) {
   :root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
-    & #zen-little-window-open-shortcut {
-      display: none !important;
-    }
-
-    /* Keep left and right chrome tight and symmetrical around the URL bar */
-    & #back-button {
-      margin-inline: 0 !important;
-      padding-inline: 0 !important;
-    }
-
-    & #urlbar-container {
-      padding-inline: 0 !important;
-    }
-
-    /* Switch URL text from Zen's absolute-centered overlay back to flex flow so it
-       never draws underneath action icons (works both with and without Zia). */
-    & #urlbar:not([breakout-extend]) .urlbar-input-container {
-      gap: 2px;
-      min-width: 0;
-      padding-inline: 2px !important;
-      overflow: hidden;
-    }
-
-    & #urlbar:not([breakout-extend]) .urlbar-input-box {
-      position: relative !important;
-      flex: 1 1 0 !important;
-      min-width: 0 !important;
-      overflow: hidden !important;
-      display: flex !important;
-      align-items: center !important;
-    }
-
-    & #urlbar:not([breakout-extend]) .urlbar-input {
-      position: static !important;
-      inset: auto !important;
-      flex: 1 1 0 !important;
-      width: 100% !important;
-      min-width: 0 !important;
-      padding-inline: 2px !important;
-      text-align: center !important;
-    }
-
-    & #urlbar[focused]:not([breakout-extend]) .urlbar-input {
-      text-align: start !important;
-    }
-
-    & #urlbar:not([breakout-extend]) :is(#zia-url-title, #zia-url-plain) {
-      justify-content: safe center !important;
-    }
-
-    /* Keep the copy-link button (Zen's or Zia's) always visible on the right of the URL bar;
-       hide other secondary action icons at rest and reveal them cleanly on hover.
-       Never collapse #identity-box or action icons while a popup anchored inside #urlbar is open,
-       otherwise moving the cursor off #urlbar destroys the popup anchor's frame on Windows. */
     & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) {
       & #identity-box:not([open]):not(:has([open], [showing])),
       & #zen-site-data-icon-button:not([open]):not([showing]),
@@ -183,64 +212,30 @@
   }
 }
 
-/* Compact "Open in Space" into a pop-out icon + space picker chevron below 520px,
-   and optically center the resting URL text across the full Little Zen top bar. */
-@media (max-width: 520px) {
-  :root#main-window[zen-little-window]:not([zen-little-window-urlbar-only]) {
-    & #zen-little-window-open-label {
-      display: none !important;
+/* Optically center the resting URL text across the full Little Zen top bar.
+   Using margin-inline shifts .urlbar-input-box itself so both .urlbar-input and Zia's
+   position:absolute #zia-url-title/#zia-url-plain center identically, while clamp()
+   guarantees at least ~95-100px of readable URL text at very narrow panel widths. */
+@media (min-width: 340px) {
+  /* macOS: traffic lights + optional back button on the left vs compact open button on the right */
+  :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
+    & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+      margin-inline-end: clamp(0px, calc(100vw - 292px), 26px) !important;
     }
 
-    & #zen-little-window-open-button {
-      padding-inline: 7px !important;
-      gap: 0 !important;
-      justify-content: center;
-      align-items: center;
-    }
-
-    & #zen-little-window-open-button::before {
-      content: "";
-      display: block;
-      width: 14px;
-      height: 14px;
-      background-color: currentColor;
-      opacity: 0.85;
-      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 2.5h4v4'/%3E%3Cpath d='M13.5 2.5L7.5 8.5'/%3E%3Cpath d='M12.5 9.5v3a1.5 1.5 0 0 1-1.5 1.5h-7.5A1.5 1.5 0 0 1 2 12.5V5a1.5 1.5 0 0 1 1.5-1.5h3'/%3E%3C/svg%3E") center / contain no-repeat;
-    }
-
-    & #zen-little-window-open-button:hover::before {
-      opacity: 1;
-    }
-
-    & #zen-little-window-spaces-button {
-      padding-inline: 6px !important;
+    & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+      margin-inline-end: clamp(0px, calc(100vw - 324px), 60px) !important;
     }
   }
 
-  /* Using margin-inline shifts .urlbar-input-box itself so both .urlbar-input and Zia's
-     position:absolute #zia-url-title/#zia-url-plain center identically, while clamp()
-     guarantees at least ~95-100px of readable URL text at very narrow panel widths. */
-  @media (min-width: 340px) {
-    /* macOS: traffic lights + optional back button on the left vs compact open button on the right */
-    :root#main-window[zen-little-window][zen-window-buttons-reversed]:not([zen-little-window-urlbar-only]) {
-      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-        margin-inline-end: clamp(0px, calc(100vw - 292px), 26px) !important;
-      }
-
-      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-        margin-inline-end: clamp(0px, calc(100vw - 324px), 60px) !important;
-      }
+  /* Windows: compact open button + optional back button on the left vs caption buttons on the right */
+  :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
+    & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+      margin-inline-start: clamp(0px, calc(100vw - 388px), 92px) !important;
     }
 
-    /* Windows: compact open button + optional back button on the left vs caption buttons on the right */
-    :root#main-window[zen-little-window]:not([zen-window-buttons-reversed]):not([zen-little-window-urlbar-only]) {
-      & #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-        margin-inline-start: clamp(0px, calc(100vw - 388px), 92px) !important;
-      }
-
-      & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
-        margin-inline-start: clamp(0px, calc(100vw - 418px), 62px) !important;
-      }
+    & #nav-bar:has(#back-button:not([disabled])) #urlbar:not(:hover):not([focused]):not([breakout-extend]):not([open]):not([has-popup-open]):not(:has([open], [showing])) .urlbar-input-box {
+      margin-inline-start: clamp(0px, calc(100vw - 418px), 62px) !important;
     }
   }
 }
