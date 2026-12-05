@@ -1538,6 +1538,286 @@
     });
   }
 
+  function initLittleZenUrlbarCentering() {
+    const root = document.documentElement;
+    const urlbar = document.getElementById("urlbar");
+    const inputBox = urlbar?.querySelector(".urlbar-input-box");
+    const input = urlbar?.querySelector(".urlbar-input");
+    const navBar = document.getElementById("nav-bar");
+    if (!urlbar || !inputBox || !input || !navBar) {
+      return;
+    }
+
+    let measureCanvas = null;
+    let measureCtx = null;
+    let rafId = 0;
+    let lastLeft = "";
+    let lastRight = "";
+    let destroyed = false;
+
+    function getMeasureCtx() {
+      if (!measureCtx) {
+        measureCanvas = document.createElementNS(HTML_NS, "canvas");
+        measureCtx = measureCanvas.getContext("2d");
+      }
+      return measureCtx;
+    }
+
+    function measureTextWidth(el, text) {
+      if (!text) {
+        return 0;
+      }
+      const ctx = getMeasureCtx();
+      if (!ctx) {
+        return text.length * 7;
+      }
+      const cs = window.getComputedStyle(el);
+      const font =
+        cs.font && cs.font.trim()
+          ? cs.font
+          : `${cs.fontStyle || "normal"} ${cs.fontWeight || "400"} ${cs.fontSize || "13px"} ${cs.fontFamily || "sans-serif"}`;
+      ctx.font = font;
+      let width = ctx.measureText(text).width;
+      const letterSpacing = parseFloat(cs.letterSpacing);
+      if (
+        Number.isFinite(letterSpacing) &&
+        letterSpacing !== 0 &&
+        text.length > 1
+      ) {
+        width += letterSpacing * (text.length - 1);
+      }
+      return width;
+    }
+
+    function getDisplayedUrlWidth() {
+      for (const id of ["zia-url-title", "zia-url-plain"]) {
+        const ziaEl = document.getElementById(id);
+        if (!ziaEl) {
+          continue;
+        }
+        const cs = window.getComputedStyle(ziaEl);
+        if (
+          cs.display !== "none" &&
+          cs.visibility === "visible" &&
+          parseFloat(cs.opacity) > 0.01
+        ) {
+          if (ziaEl.children.length > 0) {
+            let total = 0;
+            for (const child of ziaEl.children) {
+              if (window.getComputedStyle(child).display === "none") {
+                continue;
+              }
+              total += measureTextWidth(child, child.textContent || "");
+            }
+            if (total > 0) {
+              return total;
+            }
+          }
+          const text = ziaEl.textContent || "";
+          if (text) {
+            return measureTextWidth(ziaEl, text);
+          }
+        }
+      }
+      const raw = input.value || input.getAttribute("placeholder") || "";
+      return measureTextWidth(input, raw);
+    }
+
+    function applyCenterPadding(leftPx, rightPx) {
+      const leftVal = leftPx > 0 ? `${leftPx}px` : "0px";
+      const rightVal = rightPx > 0 ? `${rightPx}px` : "0px";
+      if (leftVal !== lastLeft) {
+        urlbar.style.setProperty("--lz-center-left", leftVal);
+        lastLeft = leftVal;
+      }
+      if (rightVal !== lastRight) {
+        urlbar.style.setProperty("--lz-center-right", rightVal);
+        lastRight = rightVal;
+      }
+    }
+
+    function updateCentering() {
+      rafId = 0;
+      if (destroyed || window.closed) {
+        return;
+      }
+      if (
+        root.hasAttribute("zen-little-window-urlbar-only") ||
+        urlbar.hasAttribute("focused") ||
+        urlbar.hasAttribute("breakout-extend") ||
+        urlbar.hasAttribute("open")
+      ) {
+        applyCenterPadding(0, 0);
+        return;
+      }
+
+      const winWidth = root.clientWidth || window.innerWidth;
+      if (winWidth <= 0) {
+        return;
+      }
+
+      // Align to the exact horizontal center of the web content viewport when visible
+      // (matching centered page headers like Discord's "Direct Messages"), falling back
+      // to the window midpoint.
+      let targetCenter = winWidth / 2;
+      const browser = window.gBrowser?.selectedBrowser;
+      if (browser) {
+        const bRect = browser.getBoundingClientRect();
+        if (bRect.width > 100) {
+          targetCenter = (bRect.left + bRect.right) / 2;
+        }
+      }
+
+      // .urlbar-input-box uses box-sizing: border-box and flex: 1 1 0, so its
+      // border-box [left, right] is invariant to padding-left / padding-right.
+      const boxRect = inputBox.getBoundingClientRect();
+      const avail = boxRect.width;
+      if (avail <= 0) {
+        applyCenterPadding(0, 0);
+        return;
+      }
+
+      const boxCenter = (boxRect.left + boxRect.right) / 2;
+      const delta = targetCenter - boxCenter;
+      const rawPad = Math.abs(2 * delta);
+
+      let extraSiblingWidth = 0;
+      for (const child of inputBox.children) {
+        if (
+          child === input ||
+          child.id === "zia-url-title" ||
+          child.id === "zia-url-plain"
+        ) {
+          continue;
+        }
+        const cs = window.getComputedStyle(child);
+        if (cs.display !== "none" && cs.position !== "absolute") {
+          extraSiblingWidth += child.getBoundingClientRect().width;
+        }
+      }
+
+      const textW = getDisplayedUrlWidth();
+      const neededW = Math.ceil(textW + extraSiblingWidth) + 12;
+      const maxPad = Math.max(0, avail - neededW);
+      const applied = Math.round(Math.min(rawPad, maxPad) * 2) / 2;
+
+      if (applied < 0.5) {
+        applyCenterPadding(0, 0);
+      } else if (delta > 0) {
+        applyCenterPadding(applied, 0);
+      } else {
+        applyCenterPadding(0, applied);
+      }
+    }
+
+    function scheduleUpdate() {
+      if (destroyed || rafId) {
+        return;
+      }
+      rafId = window.requestAnimationFrame(updateCentering);
+    }
+
+    const ro = new ResizeObserver(scheduleUpdate);
+    ro.observe(root);
+    ro.observe(navBar);
+    ro.observe(urlbar);
+    ro.observe(inputBox);
+    const tabpanels = document.getElementById("tabbrowser-tabpanels");
+    if (tabpanels) {
+      ro.observe(tabpanels);
+    }
+
+    const mo = new MutationObserver(() => {
+      scheduleUpdate();
+    });
+    mo.observe(navBar, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      characterData: true,
+      attributeFilter: [
+        "disabled",
+        "hidden",
+        "collapsed",
+        "focused",
+        "open",
+        "showing",
+        "breakout-extend",
+        "has-popup-open",
+        "zia-has-title",
+        "value",
+      ],
+    });
+    mo.observe(root, {
+      attributes: true,
+      attributeFilter: [
+        "zen-little-window-urlbar-only",
+        "zen-window-buttons-reversed",
+      ],
+    });
+
+    const onEvent = () => scheduleUpdate();
+    const tc = window.gBrowser?.tabContainer;
+    window.addEventListener("resize", onEvent);
+    urlbar.addEventListener("mouseenter", onEvent);
+    urlbar.addEventListener("mouseleave", onEvent);
+    urlbar.addEventListener("focus", onEvent, true);
+    urlbar.addEventListener("blur", onEvent, true);
+    input.addEventListener("input", onEvent);
+    tc?.addEventListener("TabSelect", onEvent);
+
+    const progressListener = {
+      onLocationChange(_browser, webProgress) {
+        if (webProgress.isTopLevel) {
+          scheduleUpdate();
+          window.setTimeout(scheduleUpdate, 60);
+        }
+      },
+      onStateChange(_browser, webProgress, _request, stateFlags) {
+        if (
+          webProgress.isTopLevel &&
+          stateFlags & Ci.nsIWebProgressListener.STATE_STOP
+        ) {
+          scheduleUpdate();
+          window.setTimeout(scheduleUpdate, 60);
+        }
+      },
+    };
+    window.gBrowser?.addTabsProgressListener(progressListener);
+
+    scheduleUpdate();
+    window.setTimeout(scheduleUpdate, 150);
+    window.setTimeout(scheduleUpdate, 500);
+
+    window.addEventListener(
+      "unload",
+      () => {
+        destroyed = true;
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        ro.disconnect();
+        mo.disconnect();
+        window.removeEventListener("resize", onEvent);
+        urlbar.removeEventListener("mouseenter", onEvent);
+        urlbar.removeEventListener("mouseleave", onEvent);
+        urlbar.removeEventListener("focus", onEvent, true);
+        urlbar.removeEventListener("blur", onEvent, true);
+        input.removeEventListener("input", onEvent);
+        tc?.removeEventListener("TabSelect", onEvent);
+        try {
+          window.gBrowser?.removeTabsProgressListener(progressListener);
+        } catch {
+          // Ignore teardown errors.
+        }
+      },
+      { once: true }
+    );
+
+    window.__littleZenUpdateUrlbarCenter = updateCentering;
+  }
+
   // ===========================================================================
   // Main browser window: Edge-Docked Little Zen Webpanel system
   // ===========================================================================
@@ -4649,6 +4929,7 @@
   function start() {
     if (isLittleZenWindow(window)) {
       initLittleZenPinButton();
+      initLittleZenUrlbarCentering();
       initLittleZenDragSnap();
       initLittleZenSiteColor();
       initLittleZenTabSwitcher();
