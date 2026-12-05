@@ -1274,6 +1274,9 @@
         return;
       }
       api.ShowWindow(pillHwnd, show ? SW_SHOWNOACTIVATE : SW_HIDE);
+      if (show && pinned) {
+        api.SetWindowPos(pillHwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_FLAGS);
+      }
       return;
     }
     if (isMac) {
@@ -1816,6 +1819,90 @@
     );
 
     window.__littleZenUpdateUrlbarCenter = updateCentering;
+  }
+
+  function initLittleZenPopupPositioning() {
+    const uiMgr = window.gZenUIManager;
+    if (
+      !uiMgr ||
+      typeof uiMgr.panelUIPosition !== "function" ||
+      uiMgr.__lzPanelPosPatched
+    ) {
+      return;
+    }
+
+    function computeInwardPosition(panel, anchor) {
+      const effectiveAnchor =
+        anchor ||
+        (panel?.id === "zen-unified-site-data-panel"
+          ? document.getElementById("zen-site-data-icon-button")
+          : null);
+      if (effectiveAnchor) {
+        const rect = effectiveAnchor.getBoundingClientRect();
+        const winW =
+          document.documentElement.clientWidth || window.innerWidth;
+        if (rect.width > 0 && winW > 0) {
+          const anchorMid = (rect.left + rect.right) / 2;
+          // Open inward toward the Little Zen window center so popups expand
+          // straight down inside the window instead of spilling past the edge.
+          return anchorMid < winW / 2
+            ? "bottomleft topleft"
+            : "bottomright topright";
+        }
+      }
+      return !document.documentElement.hasAttribute(
+        "zen-window-buttons-reversed"
+      )
+        ? "bottomleft topleft"
+        : null;
+    }
+
+    const origPanelUIPosition = uiMgr.panelUIPosition.bind(uiMgr);
+    uiMgr.panelUIPosition = function (panel, anchor) {
+      if (isLittleZenWindow(window)) {
+        const pos = computeInwardPosition(panel, anchor);
+        if (pos) {
+          return pos;
+        }
+      }
+      return origPanelUIPosition(panel, anchor);
+    };
+    uiMgr.__lzPanelPosPatched = true;
+
+    // On first open, Gecko positions type="arrow" panels before their view has a
+    // cached width, which centers the panel over the button instead of honoring
+    // "bottomleft topleft". Re-anchoring on popupshown ensures even the very
+    // first open expands straight down and inward inside the Little Zen window.
+    const siteDataPanel = document.getElementById(
+      "zen-unified-site-data-panel"
+    );
+    if (siteDataPanel) {
+      const onSiteDataShown = () => {
+        if (!isLittleZenWindow(window)) {
+          return;
+        }
+        const anchor = document.getElementById("zen-site-data-icon-button");
+        if (!anchor) {
+          return;
+        }
+        const pos = computeInwardPosition(siteDataPanel, anchor);
+        if (pos === "bottomleft topleft") {
+          try {
+            siteDataPanel.moveToAnchor(anchor, pos, 0, 0, false);
+          } catch {
+            // Ignore if panel closed mid-transition.
+          }
+        }
+      };
+      siteDataPanel.addEventListener("popupshown", onSiteDataShown);
+      window.addEventListener(
+        "unload",
+        () => {
+          siteDataPanel.removeEventListener("popupshown", onSiteDataShown);
+        },
+        { once: true }
+      );
+    }
   }
 
   // ===========================================================================
@@ -4166,12 +4253,50 @@
       };
     }
 
+    const openBlockingPopups = new Map();
+    let popupRestoreTimer = 0;
+
+    function isBlockingChromePopup(el) {
+      if (!el || el.nodeType !== 1) {
+        return false;
+      }
+      const tag = el.localName;
+      if (tag !== "panel" && tag !== "menupopup") {
+        return false;
+      }
+      if (
+        el.id === "contentAreaContextMenu" ||
+        el.getAttribute("type") === "autocomplete"
+      ) {
+        return false;
+      }
+      return true;
+    }
+
+    function hasOpenChromePopup() {
+      if (openBlockingPopups.size === 0) {
+        return false;
+      }
+      const now = Date.now();
+      for (const [popup, openedAt] of openBlockingPopups.entries()) {
+        if (
+          !popup.isConnected ||
+          (now - openedAt > 300 &&
+            (popup.state === "closed" || popup.state === "hiding"))
+        ) {
+          openBlockingPopups.delete(popup);
+        }
+      }
+      return openBlockingPopups.size > 0;
+    }
+
     function shouldDisplay() {
       if (destroyed || window.closed || !ready || !isTabSwitcherEnabled()) {
         return false;
       }
       if (
         isUrlbarOnlyMode() ||
+        hasOpenChromePopup() ||
         window.windowState === window.STATE_MINIMIZED ||
         !isNativeVisible(window)
       ) {
@@ -4700,6 +4825,75 @@
       onTabSwitcherPrefChanged
     );
 
+    function popupOverlapsPill(popup) {
+      if (!popup || !popup.isConnected) {
+        return false;
+      }
+      let relLeft;
+      let relRight;
+      try {
+        const sr = popup.getOuterScreenRect?.();
+        if (sr && (sr.width > 0 || sr.height > 0)) {
+          relLeft = sr.left - window.mozInnerScreenX;
+          relRight = sr.right - window.mozInnerScreenX;
+        }
+      } catch {
+        // Fall back to client rect.
+      }
+      if (relLeft === undefined) {
+        const r = popup.getBoundingClientRect();
+        if (!r || (r.width === 0 && r.height === 0)) {
+          return false;
+        }
+        relLeft = r.left;
+        relRight = r.right;
+      }
+      const winW = document.documentElement.clientWidth || window.innerWidth;
+      if (winW <= 0) {
+        return false;
+      }
+      // Pill sits outside the left edge when lastPlaceOnLeft, or outside the right edge otherwise.
+      return lastPlaceOnLeft ? relLeft < 4 : relRight > winW - 4;
+    }
+
+    const onPopupShown = (event) => {
+      const popup = event.target;
+      if (!isBlockingChromePopup(popup) || !popupOverlapsPill(popup)) {
+        return;
+      }
+      if (popupRestoreTimer) {
+        window.clearTimeout(popupRestoreTimer);
+        popupRestoreTimer = 0;
+      }
+      openBlockingPopups.set(popup, Date.now());
+      syncPosition();
+    };
+
+    const onPopupHidden = (event) => {
+      const popup = event.target;
+      if (!openBlockingPopups.has(popup)) {
+        return;
+      }
+      openBlockingPopups.delete(popup);
+      if (openBlockingPopups.size > 0) {
+        return;
+      }
+      if (popupRestoreTimer) {
+        window.clearTimeout(popupRestoreTimer);
+      }
+      popupRestoreTimer = window.setTimeout(() => {
+        popupRestoreTimer = 0;
+        if (!destroyed && !window.closed) {
+          syncPosition();
+        }
+      }, 80);
+    };
+
+    if (isWin) {
+      document.addEventListener("popupshown", onPopupShown);
+      document.addEventListener("popuphidden", onPopupHidden);
+    }
+
     const onSizeModeChange = () => {
       syncPosition();
     };
@@ -4715,6 +4909,15 @@
       "unload",
       () => {
         destroyed = true;
+        if (popupRestoreTimer) {
+          window.clearTimeout(popupRestoreTimer);
+          popupRestoreTimer = 0;
+        }
+        openBlockingPopups.clear();
+        if (isWin) {
+          document.removeEventListener("popupshown", onPopupShown);
+          document.removeEventListener("popuphidden", onPopupHidden);
+        }
         Services.prefs.removeObserver(
           PREF_ENABLE_TAB_SWITCHER,
           onTabSwitcherPrefChanged
@@ -4930,6 +5133,7 @@
     if (isLittleZenWindow(window)) {
       initLittleZenPinButton();
       initLittleZenUrlbarCentering();
+      initLittleZenPopupPositioning();
       initLittleZenDragSnap();
       initLittleZenSiteColor();
       initLittleZenTabSwitcher();

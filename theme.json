@@ -3,8 +3,8 @@
   "name": "Little Zen Pin & Side Panel",
   "description": "Adds an always-on-top pin button to Little Zen windows and a toolbar button to toggle an edge-docked webpanel-style Little Zen window.",
   "author": "natsuyasumii",
-  "version": "0.2.5",
-  "updatedAt": "2026-12-05T15:08:00Z",
+  "version": "0.2.6",
+  "updatedAt": "2026-12-05T15:35:00Z",
   "style": {
     "chrome": "chrome.css"
   },
